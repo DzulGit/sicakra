@@ -1,0 +1,12 @@
+# Abaikan folder berat bawaan
+sicakra-api/vendor/
+sicakra-web/node_modules/
+sicakra-web/dist/
+
+# Abaikan environment variables
+sicakra-api/.env
+sicakra-web/.env
+
+# Abaikan file sistem OS
+.DS_Store
+Thumbs.db

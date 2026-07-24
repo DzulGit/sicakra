@@ -1,0 +1,115 @@
+<?php
+
+use App\Http\Controllers\Api\Auth\AuthAdminController;
+use App\Http\Controllers\Api\Auth\AuthPelangganController;
+use App\Http\Controllers\Api\Keuangan\TagihanController as KeuanganTagihanController;
+use App\Http\Controllers\Api\Operasional\LaporanKendalaController as OperasionalLaporanKendalaController;
+use App\Http\Controllers\Api\Operasional\PermohonanLayananController;
+use App\Http\Controllers\Api\Pelanggan\LaporanKendalaSayaController;
+use App\Http\Controllers\Api\Pelanggan\LayananSayaController;
+use App\Http\Controllers\Api\Pelanggan\ProfilController;
+use App\Http\Controllers\Api\Pelanggan\TagihanSayaController;
+use App\Http\Controllers\Api\Pendaftaran\PendaftaranController;
+use App\Http\Controllers\Api\SuperAdmin\AdminController;
+use App\Http\Controllers\Api\Teknisi\JadwalKerjaController;
+use App\Http\Controllers\Api\SuperAdmin\TimTeknisiController;
+use App\Http\Controllers\Api\Teknisi\LaporanKendalaController as TeknisiLaporanKendalaController;
+use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Api\Publik\PaketInternetController;
+
+// ===== PUBLIK (tanpa login) =====
+Route::post('pendaftaran', [PendaftaranController::class, 'store'])
+    ->middleware('throttle:pendaftaran');
+Route::get('paket-internet', [PaketInternetController::class, 'index']);
+
+// ===== ADMIN =====
+Route::prefix('admin')->group(function () {
+    Route::post('login', [AuthAdminController::class, 'login'])
+        ->middleware('throttle:login');
+
+    Route::middleware(['auth:sanctum', 'tipe-pengguna:admin'])->group(function () {
+        Route::post('logout', [AuthAdminController::class, 'logout']);
+
+        // ----- Operasional -----
+        Route::middleware('peran:operasional,super_admin')->prefix('operasional')->group(function () {
+            Route::get('permohonan-layanan', [PermohonanLayananController::class, 'index']);
+            Route::get('permohonan-layanan/{permohonan}', [PermohonanLayananController::class, 'show']);
+            Route::post('permohonan-layanan', [PermohonanLayananController::class, 'store']);
+            Route::patch('permohonan-layanan/{permohonan}/verifikasi', [PermohonanLayananController::class, 'verifikasi']);
+            Route::post('permohonan-layanan/{permohonan}/jadwalkan-kerja', [PermohonanLayananController::class, 'jadwalkanKerja']);
+
+            Route::get('laporan-kendala', [OperasionalLaporanKendalaController::class, 'index']);
+            Route::get('laporan-kendala/{laporanKendala}', [OperasionalLaporanKendalaController::class, 'show']);
+            Route::patch('laporan-kendala/{laporanKendala}/terima', [OperasionalLaporanKendalaController::class, 'terima']);
+            Route::patch('laporan-kendala/{laporanKendala}/teruskan-ke-teknisi', [OperasionalLaporanKendalaController::class, 'teruskanKeTeknisi']);
+            Route::patch('laporan-kendala/{laporanKendala}/tutup', [OperasionalLaporanKendalaController::class, 'tutup']);
+
+            Route::get('tim-teknisi', [TimTeknisiController::class, 'listAktif']);
+
+            Route::get('teknisi', [PermohonanLayananController::class, 'daftarTeknisi']);
+            // Rute CRUD Paket Internet menyusul.
+        });
+
+        // ----- Teknisi -----
+        Route::middleware('peran:teknisi,super_admin')->prefix('teknisi')->group(function () {
+            Route::get('jadwal-kerja', [JadwalKerjaController::class, 'index']);
+            Route::get('jadwal-kerja/{jadwalKerja}', [JadwalKerjaController::class, 'show']);
+            Route::patch('jadwal-kerja/{jadwalKerja}/hasil', [JadwalKerjaController::class, 'isiHasil']);
+
+            Route::get('laporan-kendala', [TeknisiLaporanKendalaController::class, 'index']);
+            Route::get('laporan-kendala/{laporanKendala}', [TeknisiLaporanKendalaController::class, 'show']);
+            Route::patch('laporan-kendala/{laporanKendala}/selesaikan', [TeknisiLaporanKendalaController::class, 'selesaikan']);
+        });
+
+        // ----- Keuangan -----
+        Route::middleware('peran:keuangan,super_admin')->prefix('keuangan')->group(function () {
+            Route::get('tagihan-ringkasan', [KeuanganTagihanController::class, 'ringkasanOmzet']);
+            Route::get('tagihan', [KeuanganTagihanController::class, 'index']);
+            Route::get('tagihan/{tagihan}', [KeuanganTagihanController::class, 'show']);
+        });
+
+        // ----- Super Admin -----
+        Route::middleware('peran:super_admin')->prefix('super-admin')->group(function () {
+            Route::get('admin', [AdminController::class, 'index']);
+            Route::get('admin/{admin}', [AdminController::class, 'show']);
+            Route::post('admin', [AdminController::class, 'store']);
+            Route::patch('admin/{admin}', [AdminController::class, 'update']);
+            Route::patch('admin/{admin}/nonaktifkan', [AdminController::class, 'nonaktifkan']);
+
+            Route::get('tim-teknisi', [TimTeknisiController::class, 'index']);
+            Route::get('tim-teknisi/{timTeknisi}', [TimTeknisiController::class, 'show']);
+            Route::post('tim-teknisi', [TimTeknisiController::class, 'store']);
+            Route::patch('tim-teknisi/{timTeknisi}', [TimTeknisiController::class, 'update']);
+        });
+    });
+});
+
+// ===== PELANGGAN =====
+Route::prefix('pelanggan')->group(function () {
+    Route::post('login-pertama', [AuthPelangganController::class, 'loginPertama'])
+        ->middleware('throttle:login-pertama');
+
+    Route::post('login', [AuthPelangganController::class, 'login'])
+        ->middleware('throttle:login');
+
+    Route::middleware(['auth:sanctum', 'tipe-pengguna:pelanggan'])->group(function () {
+        Route::post('buat-password', [AuthPelangganController::class, 'buatPassword']);
+
+        Route::middleware('pastikan.password')->group(function () {
+            Route::post('logout', [AuthPelangganController::class, 'logout']);
+
+            Route::get('profil', [ProfilController::class, 'show']);
+            Route::patch('profil', [ProfilController::class, 'update']);
+
+            Route::get('layanan', [LayananSayaController::class, 'index']);
+            Route::get('layanan/{layanan}', [LayananSayaController::class, 'show']);
+
+            Route::get('tagihan', [TagihanSayaController::class, 'index']);
+            Route::get('tagihan/{tagihan}', [TagihanSayaController::class, 'show']);
+
+            Route::get('laporan-kendala', [LaporanKendalaSayaController::class, 'index']);
+            Route::get('laporan-kendala/{laporanKendala}', [LaporanKendalaSayaController::class, 'show']);
+            Route::post('laporan-kendala', [LaporanKendalaSayaController::class, 'store']);
+        });
+    });
+});
